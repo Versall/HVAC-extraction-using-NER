@@ -1,0 +1,5 @@
+# Virtual environments
+.venv/
+
+# Downloaded files & folders
+hvac_files/
