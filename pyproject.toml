@@ -1,0 +1,21 @@
+[project]
+name = "hvac-extraction-using-ner"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "By", email = "272197994+by-ahmadmaula@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "docling>=2.155.0",
+    "gdown>=6.5.2",
+    "pymupdf>=2.2",
+]
+
+[project.scripts]
+hvac-extraction-using-ner = "hvac_extraction_using_ner:main"
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"
