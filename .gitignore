@@ -1,5 +1,7 @@
-# Virtual environments
 .venv/
-
-# Downloaded files & folders
-hvac_files/
+__pycache__/
+data/
+work/
+runs/
+*.pyc
+.pytest_cache/

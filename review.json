@@ -1,0 +1,86 @@
+{
+  "Outdoor Unit": [
+    "B-COMPONENT",
+    "I-COMPONENT"
+  ],
+  "Indoor Unit": [
+    "B-COMPONENT",
+    "I-COMPONENT"
+  ],
+  "Air Filter": [
+    "B-COMPONENT",
+    "I-COMPONENT"
+  ],
+  "Compressor": [
+    "B-COMPONENT"
+  ],
+  "Heat Exchanger": [
+    "B-COMPONENT",
+    "I-COMPONENT"
+  ],
+  "Expansion Valve": [
+    "B-COMPONENT",
+    "I-COMPONENT"
+  ],
+  "FAN MOTOR": [
+    "B-COMPONENT",
+    "I-COMPONENT"
+  ],
+  "R32": [
+    "B-REFRIGERANT"
+  ],
+  "R410A": [
+    "B-REFRIGERANT"
+  ],
+  "BTU/h": [
+    "B-CAPACITY_UNIT"
+  ],
+  "TOTAL kWh *": [
+    "O",
+    "B-ENERGY_UNIT",
+    "O"
+  ],
+  "18°C ~ 32°C": [
+    "B-TEMPERATURE_UNIT",
+    "O",
+    "B-TEMPERATURE_UNIT"
+  ],
+  "MAX WORKING PRESSURE HP/LP MPa (bar)": [
+    "O",
+    "O",
+    "O",
+    "O",
+    "B-PRESSURE_UNIT",
+    "O",
+    "B-PRESSURE_UNIT",
+    "O"
+  ],
+  "Manualslib.com - The Global Manuals Library": [
+    "O",
+    "O",
+    "O",
+    "O",
+    "O",
+    "O"
+  ],
+  "Table of Contents": [
+    "O",
+    "O",
+    "O"
+  ],
+  "Safety information": [
+    "O",
+    "O"
+  ],
+  "Quick Links": [
+    "O",
+    "O"
+  ],
+  "PANASONIC INVERTER R32 SERIES TECHNICAL": [
+    "O",
+    "O",
+    "B-REFRIGERANT",
+    "O",
+    "O"
+  ]
+}
