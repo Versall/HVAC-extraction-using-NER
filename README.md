@@ -2,26 +2,212 @@
 
 Proyek ini melatih Character Transformer Encoder (CTE) dan BERT untuk mengenali tujuh kategori entitas HVAC. Panduan ini memakai Windows PowerShell. Mulai dari folder yang berisi setup.ps1. Semua contoh memakai jalur relatif terhadap folder proyek.
 
-## 1. Siapkan setiap PC
+## 1. Persiapan Windows dari awal
 
-Profil awal ditujukan untuk Intel Core i5-13450HX, RAM 12 GB dan NVIDIA RTX 4050 Laptop 6 GB. Mulai dengan batch 2 dan akumulasi 16. Kebutuhan memori dipengaruhi panjang teks dan aplikasi lain. Profil ini perlu diuji di GPU tujuan. Intel UHD tidak digunakan untuk CUDA.
+**PC baru** — Ikuti bagian 1.1 sampai 1.6. Setelah pemeriksaan lulus, pilih satu perintah training di bagian 1.7. Contoh training di bagian lain adalah alternatif. Setiap perintah tanpa -Check dapat memulai eksperimen baru.
 
-1. Ekstrak ZIP ke folder pendek seperti C:\HVAC atau gunakan salinan Git yang sudah memuat data/contextual. Jangan menyalin .venv dari komputer lain.
-2. Pasang uv dan driver NVIDIA yang kompatibel. Pastikan nvidia-smi menampilkan GPU. Sediakan koneksi internet untuk dependensi dan unduhan awal google-bert/bert-base-cased. Sisakan beberapa GB untuk model dan checkpoint per eksperimen, termasuk salinan sementara ketika menyimpan.
-3. Jalankan perintah berikut satu per satu. Hentikan persiapan jika ada perintah yang gagal.
+**PC yang sudah disiapkan** — Langsung ke bagian 1.8. Untuk melanjutkan checkpoint dari PC lain, baca bagian 4.
+
+Jalankan perintah satu per satu di PowerShell. Jika terjadi kesalahan, selesaikan dulu sebelum melanjutkan. Gunakan terminal biasa dengan akun yang akan menjalankan training. Siapkan ruang kosong untuk dependensi, unduhan BERT, dataset dan checkpoint. Pada uji lokal, last.pt sekitar 1,3 GB dan best.pt sekitar 433 MB. Saat menyimpan, skrip juga membutuhkan ruang untuk file sementara.
+
+### 1.1 Instal uv dan Git
+
+Buka menu Start, cari PowerShell dan periksa apakah uv sudah tersedia.
 
 ~~~powershell
-Set-Location C:\HVAC
 uv --version
-nvidia-smi
-.\setup.ps1
-.\.venv\Scripts\python.exe audit.py
-.\train.ps1 -Check
 ~~~
 
-Setup memakai Python 3.12 dan uv.lock, memasang ulang PyTorch dengan backend otomatis, memeriksa CUDA dan menjalankan tes. Gunakan interpreter .venv langsung sesudah setup agar sinkronisasi ulang tidak mengganti build CUDA. Audit memeriksa seluruh 11 berkas anotasi dan menulis label_counts.csv. Opsi -Check memvalidasi pilihan data dan menampilkan jumlah potongan, perangkat, konfigurasi serta fingerprint tanpa mengunduh BERT atau menjalankan training. Periksa bahwa device menunjukkan cuda pada PC NVIDIA.
+Jika versi muncul, lanjutkan ke langkah berikutnya. Jika perintah belum dikenal, pasang uv melalui WinGet sesuai [panduan instalasi resmi uv](https://docs.astral.sh/uv/getting-started/installation/).
 
-Untuk pengujian tanpa GPU, jalankan .\setup.ps1 -Cpu lalu gunakan -Cpu pada train.ps1. Training penuh di CPU dapat berlangsung lama. Data JSONL sudah tersedia sehingga tidak perlu PDF, OCR, atau Tesseract untuk training.
+~~~powershell
+winget --version
+winget install --id=astral-sh.uv -e
+~~~
+
+Jika WinGet belum tersedia, pasang atau perbarui App Installer dari Microsoft Store, atau ikuti opsi Windows di panduan resmi tadi. Untuk mengambil kode lewat Git, pasang Git jika belum ada. Pengguna ZIP dapat melewati langkah Git.
+
+~~~powershell
+winget install --id Git.Git -e
+~~~
+
+Tutup lalu buka kembali PowerShell agar perubahan PATH terbaca. Jika memakai terminal VS Code, buka ulang VS Code juga.
+
+~~~powershell
+Get-Command uv
+uv --version
+~~~
+
+### 1.2 Ambil proyek dan periksa folder
+
+Pilih **satu** cara. Contoh berikut memakai folder HVAC di direktori pengguna. Jika proyek sudah tersedia, langsung buka folder yang memuat setup.ps1. Gunakan tanda kutip pada jalur yang mengandung spasi.
+
+**Git** — Jalankan hanya untuk salinan baru. Pastikan revisi repositori sudah memuat skrip dan data yang diperlukan.
+
+~~~powershell
+git --version
+Set-Location $HOME
+git clone https://github.com/Versall/HVAC-extraction-using-NER.git HVAC
+Set-Location "$HOME\HVAC"
+git log -1 --oneline
+~~~
+
+**ZIP** — Ekstrak arsip proyek lengkap ke folder kosong. Contoh ini memakai paket 9/1/1 yang disimpan di Downloads. Sesuaikan nama file jika berbeda.
+
+~~~powershell
+Expand-Archive -LiteralPath "$HOME\Downloads\HVAC-NER-911.zip" -DestinationPath "$HOME\HVAC"
+Set-Location "$HOME\HVAC"
+~~~
+
+Periksa isi proyek sebelum instalasi.
+
+~~~powershell
+Get-Location
+Get-Item .\setup.ps1, .\train.ps1, .\train-rtx5060.ps1, .\pyproject.toml, .\uv.lock, .\split.json
+(Get-ChildItem .\data\contextual -File -Filter *.jsonl).Count
+Get-Content .\split.json
+~~~
+
+Jumlah berkas JSONL harus 11. Pastikan split.json memuat 9 PDF train, 1 validation dan 1 test. Jika setup.ps1 tidak ditemukan, periksa apakah hasil ekstraksi memiliki subfolder lagi. Jika data kurang, gunakan paket lengkap atau revisi Git yang memuat data/contextual. Training dari JSONL tidak memerlukan PDF asli maupun Tesseract.
+
+### 1.3 Instal Python 3.12 dan buat .venv
+
+Gunakan [instalasi Python melalui uv](https://docs.astral.sh/uv/guides/install-python/) agar versi sesuai dengan setup.ps1. Jika terminal sedang menggunakan environment proyek lain, jalankan deactivate terlebih dahulu atau buka terminal baru.
+
+~~~powershell
+uv python install 3.12
+uv python find 3.12
+if (!(Test-Path .\.venv)) { uv venv --python 3.12 }
+Test-Path .\.venv\Scripts\Activate.ps1
+~~~
+
+Hasil terakhir harus True. Buat environment sendiri di setiap PC. Folder .venv dari komputer lain dapat menyimpan jalur interpreter yang sudah tidak berlaku. Setup juga dapat membuat .venv secara otomatis jika folder belum ada.
+
+### 1.4 Aktifkan virtual environment
+
+~~~powershell
+.\.venv\Scripts\Activate.ps1
+$env:VIRTUAL_ENV
+python --version
+python -c "import sys; print(sys.executable); assert sys.prefix != sys.base_prefix"
+~~~
+
+Pastikan Python 3.12 dan jalur berakhir dengan HVAC\.venv\Scripts\python.exe, sesuai nama folder proyek. Prompt biasanya menampilkan (.venv). Untuk VS Code, gunakan **Python: Select Interpreter** dan pilih interpreter tersebut. Lihat juga [panduan environment uv](https://docs.astral.sh/uv/pip/environments/).
+
+Jika PowerShell menampilkan pesan *running scripts is disabled*, periksa kebijakan terlebih dahulu. Jika diizinkan di PC tersebut, gunakan RemoteSigned hanya untuk sesi ini lalu ulangi aktivasi.
+
+~~~powershell
+Get-ExecutionPolicy -List
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.\.venv\Scripts\Activate.ps1
+~~~
+
+Untuk berkas unduhan yang ditandai Windows, tinjau sumber dan isi skrip sebelum membuka blokir melalui Properties pada berkas tepercaya. Pada perangkat organisasi, ikuti kebijakan administrator. Jika hanya perlu menjalankan Python tanpa aktivasi, gunakan jalur langsung seperti .\.venv\Scripts\python.exe --version.
+
+### 1.5 Pasang dependensi dan periksa GPU
+
+Pilih satu jalur setup. Sediakan internet untuk paket Python dan unduhan awal google-bert/bert-base-cased. Setup menjalankan uv sync --frozen --python 3.12 berdasarkan uv.lock, lalu menjalankan pengujian proyek.
+
+**RTX 4050 atau 5060** — Pastikan driver NVIDIA terpasang dan GPU muncul di nvidia-smi. Setup GPU memasang ulang PyTorch dengan backend otomatis dan memeriksa CUDA.
+
+~~~powershell
+nvidia-smi
+.\setup.ps1
+$LASTEXITCODE
+~~~
+
+Lanjutkan jika tes berakhir dengan OK dan kode keluar 0. Periksa kembali interpreter dan akses GPU.
+
+~~~powershell
+.\.venv\Scripts\Activate.ps1
+python -c "import torch; print('PyTorch', torch.__version__, 'CUDA build', torch.version.cuda); print('CUDA aktif', torch.cuda.is_available()); print(torch.cuda.get_device_name(0), 'BF16', torch.cuda.is_bf16_supported()) if torch.cuda.is_available() else print('CPU')"
+~~~
+
+Untuk training NVIDIA, CUDA aktif harus True dan nama GPU harus sesuai. Jika BF16 tidak tersedia, model memakai FP32. Hindari menjalankan uv sync atau uv run yang menyinkronkan ulang dependensi setelah setup GPU karena build PyTorch dapat berubah.
+
+**CPU saja** — Untuk menguji kode di PC tanpa CUDA, pilih perintah berikut sebagai pengganti setup GPU. Training penuh di CPU dapat berlangsung lama.
+
+~~~powershell
+.\setup.ps1 -Cpu
+.\.venv\Scripts\Activate.ps1
+.\train.ps1 -Cpu -Check
+~~~
+
+### 1.6 Verifikasi sebelum training
+
+~~~powershell
+uv pip check
+python -m unittest discover -s tests -v
+python audit.py
+~~~
+
+Pengujian dapat diulang setelah pindah PC atau memperbarui kode. Audit memeriksa data dan menulis ulang label_counts.csv. Untuk dataset lengkap saat ini, cocokkan hasil dengan tabel berikut.
+
+| Kelompok | PDF | Fragmen |
+|---|---:|---:|
+| Train | 9 | 482.276 |
+| Validation | 1 | 12.644 |
+| Test | 1 | 37.839 |
+| Total | 11 | 532.759 |
+
+Gunakan -Check untuk memeriksa konfigurasi dan fingerprint tanpa menjalankan training. Pilih baris sesuai perangkat. Jika muncul device cpu, pemeriksaan data masih bisa lulus, tetapi GPU belum siap.
+
+~~~powershell
+# RTX 4050
+.\train.ps1 -Check
+# RTX 5060
+.\train-rtx5060.ps1 -Check
+~~~
+
+### 1.7 Mulai eksperimen pertama
+
+Pilih satu baris sesuai GPU. Contoh ini menjalankan satu epoch pada split 9/1/1. Untuk percobaan lebih kecil, lihat bagian 2. Jika ingin langsung menjalankan 30 epoch dengan jadwal learning rate penuh, gunakan bagian 3 atau profil RTX 5060.
+
+~~~powershell
+# RTX 4050 Laptop 6 GB, i5-13450HX, RAM 12 GB
+.\train.ps1 -Batch 2 -Accumulate 16 -Epochs 1 -Out runs/trial4050
+# RTX 5060
+.\train-rtx5060.ps1 -Epochs 1 -Out runs/trial5060
+~~~
+
+Saat unduhan awal selesai, laporan pemuatan BERT dapat menampilkan UNEXPECTED untuk bert.pooler dan cls.* karena model memakai head NER sendiri. Periksa pesan lain jika ada traceback atau bobot encoder yang hilang. Pantau GPU dengan nvidia-smi di terminal kedua. Setelah eksperimen selesai, periksa hasil di folder yang diberikan ke -Out.
+
+~~~powershell
+# Sesuaikan dengan folder eksperimen yang dijalankan
+$run = 'runs/trial4050'
+Get-ChildItem $run
+Get-Content "$run\history.json" -Raw | ConvertFrom-Json
+(Get-Content "$run\test.json" -Raw | ConvertFrom-Json).entity.micro
+~~~
+
+### 1.8 Membuka kembali proyek dan menutup sesi
+
+Setiap terminal baru perlu aktivasi ulang jika menggunakan perintah python langsung. Instalasi dependensi tidak perlu diulang setiap sesi.
+
+~~~powershell
+Set-Location "$HOME\HVAC"
+.\.venv\Scripts\Activate.ps1
+python --version
+~~~
+
+Gunakan folder baru untuk eksperimen baru atau ikuti bagian 4 untuk resume. Setelah proses selesai atau sudah berhenti dengan aman, keluar dari virtual environment.
+
+~~~powershell
+deactivate
+~~~
+
+### 1.9 Mengatasi kendala umum
+
+| Gejala | Tindakan |
+|---|---|
+| uv tidak dikenali | Buka terminal baru, jalankan Get-Command uv dan ulangi pemeriksaan instalasi di 1.1. |
+| Python mengarah ke luar proyek | Periksa Get-Location, aktifkan .venv dan periksa sys.executable. |
+| ModuleNotFoundError | Jalankan setup yang sesuai di folder proyek lalu periksa uv pip check. |
+| CUDA unavailable | Periksa nvidia-smi, driver, torch.version.cuda dan jalankan setup GPU. Intel UHD tidak mendukung CUDA. |
+| CUDA out of memory | Tutup aplikasi lain yang memakai GPU. Coba -Batch 1 -Accumulate 32. Lanjutkan dari last.pt bila tersedia. |
+| Folder output sudah ada | Pilih nama -Out baru atau gunakan -Resume jika ada last.pt yang cocok. |
+| Dataset or split changed | Pulihkan versi data dan split saat checkpoint dibuat, atau mulai eksperimen baru. |
+| Unduhan BERT gagal | Periksa akses internet ke Hugging Face. Jika folder run sudah terbentuk tanpa checkpoint, pilih -Out baru. |
 
 ## Profil RTX 5060
 
@@ -190,6 +376,8 @@ AdamW memakai LR 1e-4 untuk CTE dan head serta 2e-5 untuk BERT. Bobot loss adala
 runs/baseline memuat best.pt, history.json dan test.json. Evaluasi melaporkan precision, recall, F1 dan support per kelas serta micro tanpa O. Accuracy token mencakup O. Pencocokan entitas mensyaratkan batas dan kategori sama.
 
 ## Prediksi PDF
+
+Gunakan PDF yang tersedia di PC dan checkpoint terbaik dari run yang selesai. Untuk contoh bagian 1.7, ganti runs/baseline/best.pt dengan runs/trial4050/best.pt atau runs/trial5060/best.pt. Pilih folder keluaran baru. Untuk PDF pindai ikuti bagian OCR di bawah.
 
 ```powershell
 .\.venv\Scripts\python.exe -m hvac predict --input "C:\manual.pdf" --checkpoint runs/baseline/best.pt --out runs/manual
