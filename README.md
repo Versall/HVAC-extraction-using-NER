@@ -56,15 +56,19 @@ $docs = @('3b1bf1.pdf', 'bc7a25.pdf')
 
 ## 2. Pilih dokumen
 
-Default split.complete.json berisi tujuh dokumen lengkap yang dipertahankan untuk kompatibilitas resume. Hanya baris reviewed=true dengan annotation_source=codex_context yang masuk. Status ini menyatakan anotasi Codex tersedia. Kualitas semantik tetap memerlukan validasi manusia.
+Default split.json membagi 11 PDF berdasarkan dokumen sumber. Sembilan PDF untuk training, satu untuk validasi dan satu untuk test. Hanya baris reviewed=true dengan annotation_source=codex_context yang masuk. Status ini menyatakan anotasi Codex tersedia. Kualitas semantik tetap memerlukan validasi manusia.
 
 | Peran | Dokumen |
 |---|---|
+| Train | a06880.pdf |
+| Train | 61ada5.pdf |
 | Train | 7d77dc.pdf |
 | Train | bc7a25.pdf |
 | Train | CS(CU)-S9_12_18_24_28PKV_PAPAMY1303008CE.pdf |
 | Train | 3b1bf1.pdf |
 | Train | panasonic-inverter-ac_compress (1).pdf |
+| Train | u8me2e8.pdf |
+| Train | sm-fd(t)xs09-36lvju-rk(x)s09-36lvju.pdf |
 | Validasi | f4bef9.pdf |
 | Test | 25ae1b.pdf |
 
@@ -76,9 +80,16 @@ $docs = @('3b1bf1.pdf', 'panasonic-inverter-ac_compress (1).pdf')
 .\train.ps1 -Documents $docs -Epochs 1 -SaveEvery 100 -Out runs/trial
 ~~~
 
-Untuk rancangan lain, salin split.complete.json ke split.experiment.json, edit daftar train, validation, test lalu berikan -Split split.experiment.json. Setiap kelompok wajib berisi data dan nama PDF harus unik antar-kelompok. Pastikan kategori yang ingin dipelajari tersedia dalam data train. Memilih sedikit dokumen dapat menghilangkan sebagian kategori.
+Untuk rancangan lain, salin split.json ke split.experiment.json, edit daftar train, validation, test lalu berikan -Split split.experiment.json. Setiap kelompok wajib berisi data dan nama PDF harus unik antar-kelompok. Pastikan kategori yang ingin dipelajari tersedia dalam data train. Memilih sedikit dokumen dapat menghilangkan sebagian kategori.
 
-split.json mempertahankan pembagian lama 8/1/2, termasuk anotasi parsial. Dengan -Split split.json, semua bagian memakai baris yang sudah dilabeli saja. Kedua dokumen test sudah lengkap. Dua dokumen train masih parsial, yaitu a06880.pdf dan u8me2e8.pdf. Ketika pelabelan PDF baru selesai, perbarui salinan split secara eksplisit dan mulai eksperimen baru. Jangan campurkan data/labeled lama atau data/pending ke data/contextual.
+Untuk eksperimen 9/1/1 gunakan folder baru. Jangan gunakan -Documents jika ingin memakai kesembilan PDF latih. Pembagian dihitung menurut jumlah PDF, sehingga jumlah fragmen per kelompok tidak seimbang.
+
+~~~powershell
+.\train.ps1 -Check
+.\train-rtx5060.ps1 -Out runs/split911
+~~~
+
+Untuk resume eksperimen lama, gunakan versi dataset dan urutan dokumen asli. Gunakan -Split split.complete.json untuk konfigurasi lama 5/1/1 atau -Split split.legacy-8-1-2.json untuk 8/1/2. Checkpoint dari pembagian lama tidak dapat dilanjutkan langsung dengan 9/1/1. Manual Daikin sebelumnya termasuk test dan sekarang masuk training. Skor test lama dan baru tidak dapat dibandingkan langsung.
 
 ## 3. Jalankan training utama
 
@@ -99,7 +110,7 @@ Gunakan folder keluaran baru untuk tiap eksperimen. Skrip memakai satu perangkat
 | -BertLR | 0.00002 | Learning rate maksimum BERT |
 | -HeadLR | 0.0001 | Learning rate maksimum CTE dan klasifikasi |
 | -Out | runs/baseline | Folder eksperimen |
-| -Split | split.complete.json | Pembagian PDF |
+| -Split | split.json | Pembagian PDF |
 | -Documents | Semua PDF train dalam split | Daftar PDF train |
 | -Resume | Mati | Pulihkan last.pt dari folder -Out |
 | -Cpu | Mati | Paksa CPU |
@@ -152,7 +163,7 @@ Jika early stopping sudah tercapai, naikkan -Patience di atas jumlah epoch tanpa
 
 Pisahkan eksperimen percobaan dari hasil penelitian. Pilih konfigurasi dengan validasi dan hindari memakai test berulang kali untuk memilih parameter. Bila CUDA tidak tersedia, periksa driver dengan nvidia-smi, jalankan ulang setup GPU dan pastikan Python berasal dari .venv. Jika RAM terbatas, tutup aplikasi lain dan coba subset dokumen kecil. Jika checkpoint tidak cocok, periksa salinan folder, split dan fingerprint sebelum memulai ulang.
 
-Git mengizinkan data/contextual/*.jsonl termasuk anotasi parsial. PDF asli, antrean, hasil ekstraksi, data rule-based lama, .venv dan checkpoint lokal tetap diabaikan. Git tidak otomatis menambahkan berkas baru. Periksa daftar berikut sebelum commit. Pastikan distribusi data diizinkan sebelum mengunggah repositori.
+Git mengizinkan data/contextual/*.jsonl. PDF asli, antrean, hasil ekstraksi, data rule-based lama, .venv dan checkpoint lokal tetap diabaikan. Git tidak otomatis menambahkan berkas baru. Periksa daftar berikut sebelum commit. Pastikan distribusi data diizinkan sebelum mengunggah repositori.
 
 ~~~powershell
 git status --short --untracked-files=all -- data/contextual
@@ -160,15 +171,15 @@ git add -- data/contextual/*.jsonl
 git diff --cached --stat
 ~~~
 
-## Anotasi kontekstual parsial
+## Anotasi kontekstual
 
-Gunakan data/contextual untuk training. Dataset ini memuat 512.109 kemunculan dari 45.348 teks unik yang sudah diberi keputusan kontekstual oleh agen Codex. Banyak potongan tabel berupa angka berulang. Sebanyak 54.453 baris berisi 69.252 entitas. Setiap baris menyimpan text, tokens, labels dan lokasi sumber. Atribut reviewed=true berarti keputusan anotasi Codex tersedia, termasuk pengulangan teks yang sama. Atribut ini tidak menjamin validasi manusia atau bahwa tiap kemunculan dibaca tersendiri.
+Gunakan data/contextual untuk training. Dataset ini memuat 532.759 kemunculan dari 55.694 teks unik yang sudah diberi keputusan kontekstual oleh agen Codex. Banyak potongan tabel berupa angka berulang. Sebanyak 61.412 baris berisi 78.612 entitas. Setiap baris menyimpan text, tokens, labels dan lokasi sumber. Atribut reviewed=true berarti keputusan anotasi Codex tersedia, termasuk pengulangan teks yang sama. Atribut ini tidak menjamin validasi manusia atau bahwa tiap kemunculan dibaca tersendiri.
 
-Sebanyak 20.650 fragmen lainnya berada di data/pending pada komputer asal tanpa label. Data tersebut dikecualikan dari training. Jangan mengisi fragmen yang belum diperiksa dengan O. Simpan anotasi baru dalam JSONL sesuai dokumen sumber dengan annotation_source bernilai codex_context untuk hasil Codex. Periksa kembali kecocokan teks asli, indeks token dan halaman sebelum memindahkan baris dari antrean. Jalankan audit.py setelah koreksi.
+Antrean 11 dokumen sudah kosong. Status selesai mencakup fragmen yang diekstrak dan memiliki token. Label mengikuti teks asli termasuk jika ekstraksi tabel atau OCR perlu diverifikasi. Simpan anotasi baru dalam JSONL sesuai dokumen sumber dengan annotation_source bernilai codex_context untuk hasil Codex. Periksa kembali kecocokan teks asli, indeks token dan halaman sebelum memindahkan baris dari antrean. Jalankan audit.py setelah koreksi.
 
 Urutan label mengikuti token. O berarti di luar entitas. B- menandai token pertama, I- menandai kelanjutan kategori yang sama. Tujuh kategori adalah COMPONENT, REFRIGERANT, PRESSURE_UNIT, TEMPERATURE_UNIT, POWER_UNIT, ENERGY_UNIT, CAPACITY_UNIT. Pada frasa Total capacity(kW) / Input power(W), kW menyatakan kapasitas dan W menyatakan daya. Angka dan satuan yang menyatu seperti 28°C tetap satu token.
 
-Pembagian alternatif 8/1/2 berdasarkan PDF ada di split.json. Semua bagian memuat tujuh kategori. Banyak teks berulang lintas bagian dan label masih didominasi O. Skor evaluasi awal berisiko terlalu optimistis. Periksa variasi konteks dan validasi manusia untuk pengujian penelitian. Jangan mencampur dengan dataset lama data/labeled.
+Pembagian utama 9/1/1 berdasarkan PDF ada di split.json. Semua bagian memuat tujuh kategori. Banyak teks berulang lintas bagian dan label masih didominasi O. Skor evaluasi awal berisiko terlalu optimistis. Periksa variasi konteks dan validasi manusia untuk pengujian penelitian. Jangan mencampur dengan dataset lama data/labeled.
 
 ## Arsitektur dan keluaran
 

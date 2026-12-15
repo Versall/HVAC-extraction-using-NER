@@ -2,7 +2,7 @@ param(
     [int]$Batch=2, [int]$Accumulate=16, [int]$Epochs=30,
     [int]$SaveEvery=1000, [int]$Patience=5, [int]$Threads=4,
     [double]$BertLR=0.00002, [double]$HeadLR=0.0001,
-    [string]$Out='runs/baseline', [string]$Split='split.complete.json',
+    [string]$Out='runs/baseline', [string]$Split='split.json',
     [string[]]$Documents, [switch]$Resume, [switch]$Cpu, [switch]$Check
 )
 $ErrorActionPreference = 'Stop'

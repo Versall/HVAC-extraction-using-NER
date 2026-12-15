@@ -30,7 +30,7 @@ def main():
             p.add_argument("--checkpoint", type=Path, default="runs/baseline/best.pt")
         if command == "train":
             p.add_argument("--epochs", type=positive, default=30)
-            p.add_argument("--split", type=Path, default="split.complete.json")
+            p.add_argument("--split", type=Path, default="split.json")
 
             p.add_argument("--documents", nargs="+")
             p.add_argument("--resume", action="store_true")

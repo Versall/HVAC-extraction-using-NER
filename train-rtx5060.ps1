@@ -5,7 +5,7 @@ param(
     [ValidateRange(0,65535)][int]$Accumulate=0,
     [int]$Epochs=30, [int]$SaveEvery=500, [int]$Patience=5,
     [int]$Threads=4, [double]$BertLR=0.00002, [double]$HeadLR=0.0001,
-    [string]$Out='runs/rtx5060', [string]$Split='split.complete.json',
+    [string]$Out='runs/rtx5060', [string]$Split='split.json',
     [string[]]$Documents, [switch]$Resume, [switch]$Check
 )
 $ErrorActionPreference='Stop'
