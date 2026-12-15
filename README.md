@@ -23,9 +23,40 @@ Setup memakai Python 3.12 dan uv.lock, memasang ulang PyTorch dengan backend oto
 
 Untuk pengujian tanpa GPU, jalankan .\setup.ps1 -Cpu lalu gunakan -Cpu pada train.ps1. Training penuh di CPU dapat berlangsung lama. Data JSONL sudah tersedia sehingga tidak perlu PDF, OCR, atau Tesseract untuk training.
 
+## Profil RTX 5060
+
+Jalankan setup GPU dari bagian 1 di setiap PC. Skrip ini memakai pipeline CTE RMSNorm yang sama dengan train.ps1. Gunakan perintah berikut dari folder proyek.
+
+~~~powershell
+.\train-rtx5060.ps1 -Check
+.\train-rtx5060.ps1 -Out runs/rtx5060
+~~~
+
+Periksa nama GPU, memori bebas, BF16 dan device saat -Check. Jika CUDA tidak terdeteksi, -Check hanya memeriksa data di CPU dan training akan ditolak. Gunakan -Gpu 1 untuk memilih perangkat CUDA kedua. Skrip menguji perkalian matriks dan backward kecil pada GPU sebelum training. Satu proses memakai satu GPU.
+
+| VRAM bebas saat mulai | Batch awal | Akumulasi |
+|---|---:|---:|
+| Minimal 6144 MiB dan BF16 tersedia | 4 | 8 |
+| Minimal 4096 MiB di luar kondisi di atas | 2 | 16 |
+| Di bawah 4096 MiB | 1 | 32 |
+
+Ini perkiraan awal. Jika memori tidak cukup, tutup aplikasi lain dan gunakan -Batch 2 atau -Batch 1. Tanpa -Accumulate, batch harus membagi 32. Default profil ini menyimpan last.pt setiap 500 pembaruan optimizer dan setiap akhir epoch. Parameter lain mengikuti bagian 3. Contoh dengan pilihan PDF dan resume setelah jeda pada bagian 4 berikut menggunakan folder eksperimen terpisah.
+
+~~~powershell
+$docs = @('3b1bf1.pdf', 'bc7a25.pdf')
+.\train-rtx5060.ps1 -Documents $docs -Out runs/pair -Epochs 30
+~~~
+
+Setelah berhenti dan menyalin seluruh folder run, ulangi pilihan PDF dan split yang sama di PC berikutnya.
+
+~~~powershell
+$docs = @('3b1bf1.pdf', 'bc7a25.pdf')
+.\train-rtx5060.ps1 -Resume -Documents $docs -Out runs/pair -Batch 2 -Epochs 30
+~~~
+
 ## 2. Pilih dokumen
 
-Default split.complete.json berisi tujuh dokumen yang antrean anotasinya sudah kosong saat paket dibuat. Hanya baris reviewed=true dengan annotation_source=codex_context yang masuk. Status ini menyatakan anotasi Codex tersedia. Kualitas semantik tetap memerlukan validasi manusia.
+Default split.complete.json berisi tujuh dokumen lengkap yang dipertahankan untuk kompatibilitas resume. Hanya baris reviewed=true dengan annotation_source=codex_context yang masuk. Status ini menyatakan anotasi Codex tersedia. Kualitas semantik tetap memerlukan validasi manusia.
 
 | Peran | Dokumen |
 |---|---|
@@ -47,7 +78,7 @@ $docs = @('3b1bf1.pdf', 'panasonic-inverter-ac_compress (1).pdf')
 
 Untuk rancangan lain, salin split.complete.json ke split.experiment.json, edit daftar train, validation, test lalu berikan -Split split.experiment.json. Setiap kelompok wajib berisi data dan nama PDF harus unik antar-kelompok. Pastikan kategori yang ingin dipelajari tersedia dalam data train. Memilih sedikit dokumen dapat menghilangkan sebagian kategori.
 
-split.json mempertahankan pembagian lama 8/1/2, termasuk anotasi parsial. Dengan -Split split.json, semua bagian memakai baris yang sudah dilabeli saja. Perhatikan bahwa test juga mencakup satu PDF parsial. Ketika pelabelan PDF baru selesai, perbarui salinan split secara eksplisit dan mulai eksperimen baru. Jangan campurkan data/labeled lama atau data/pending ke data/contextual.
+split.json mempertahankan pembagian lama 8/1/2, termasuk anotasi parsial. Dengan -Split split.json, semua bagian memakai baris yang sudah dilabeli saja. Kedua dokumen test sudah lengkap. Dua dokumen train masih parsial, yaitu a06880.pdf dan u8me2e8.pdf. Ketika pelabelan PDF baru selesai, perbarui salinan split secara eksplisit dan mulai eksperimen baru. Jangan campurkan data/labeled lama atau data/pending ke data/contextual.
 
 ## 3. Jalankan training utama
 
@@ -131,9 +162,9 @@ git diff --cached --stat
 
 ## Anotasi kontekstual parsial
 
-Gunakan data/contextual untuk training. Dataset ini memuat 496.088 kemunculan dari 37.289 teks unik yang sudah diberi keputusan kontekstual oleh agen Codex. Banyak potongan tabel berupa angka berulang. Sebanyak 48.961 baris berisi 62.049 entitas. Setiap baris menyimpan text, tokens, labels dan lokasi sumber. Atribut reviewed=true berarti keputusan anotasi Codex tersedia, termasuk pengulangan teks yang sama. Atribut ini tidak menjamin validasi manusia atau bahwa tiap kemunculan dibaca tersendiri.
+Gunakan data/contextual untuk training. Dataset ini memuat 512.109 kemunculan dari 45.348 teks unik yang sudah diberi keputusan kontekstual oleh agen Codex. Banyak potongan tabel berupa angka berulang. Sebanyak 54.453 baris berisi 69.252 entitas. Setiap baris menyimpan text, tokens, labels dan lokasi sumber. Atribut reviewed=true berarti keputusan anotasi Codex tersedia, termasuk pengulangan teks yang sama. Atribut ini tidak menjamin validasi manusia atau bahwa tiap kemunculan dibaca tersendiri.
 
-Sebanyak 36.671 fragmen lainnya berada di data/pending pada komputer asal tanpa label. Data tersebut dikecualikan dari training. Jangan mengisi fragmen yang belum diperiksa dengan O. Simpan anotasi baru dalam JSONL sesuai dokumen sumber dengan annotation_source bernilai codex_context untuk hasil Codex. Periksa kembali kecocokan teks asli, indeks token dan halaman sebelum memindahkan baris dari antrean. Jalankan audit.py setelah koreksi.
+Sebanyak 20.650 fragmen lainnya berada di data/pending pada komputer asal tanpa label. Data tersebut dikecualikan dari training. Jangan mengisi fragmen yang belum diperiksa dengan O. Simpan anotasi baru dalam JSONL sesuai dokumen sumber dengan annotation_source bernilai codex_context untuk hasil Codex. Periksa kembali kecocokan teks asli, indeks token dan halaman sebelum memindahkan baris dari antrean. Jalankan audit.py setelah koreksi.
 
 Urutan label mengikuti token. O berarti di luar entitas. B- menandai token pertama, I- menandai kelanjutan kategori yang sama. Tujuh kategori adalah COMPONENT, REFRIGERANT, PRESSURE_UNIT, TEMPERATURE_UNIT, POWER_UNIT, ENERGY_UNIT, CAPACITY_UNIT. Pada frasa Total capacity(kW) / Input power(W), kW menyatakan kapasitas dan W menyatakan daya. Angka dan satuan yang menyatu seperti 28°C tetap satu token.
 
