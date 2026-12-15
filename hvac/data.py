@@ -3,7 +3,6 @@
 import json
 import re
 import string
-
 from pathlib import Path
 
 CATEGORIES = [
@@ -42,12 +41,21 @@ def records(folder):
                 yield json.loads(line)
 
 
-def dataset(folder, split):
+def dataset(folder, split, selected=None):
     groups = json.loads(Path(split).read_text(encoding="utf-8-sig"))
     names = [name for key in ("train", "validation", "test") for name in groups[key]]
     if len(names) != len(set(names)):
         raise ValueError("Document overlap in split")
     lookup = {name: k for k in groups for name in groups[k]}
+    if selected is not None:
+        if (
+            not selected
+            or len(set(selected)) != len(selected)
+            or not set(selected) <= set(groups["train"])
+        ):
+            raise ValueError("Select distinct training documents from the split")
+        groups["train"] = selected
+        names = [n for group in groups.values() for n in group]
     partitions = {k: [] for k in groups}
     chars = set(
         string.ascii_letters + string.digits + string.punctuation + "°℃℉µμΩΔ±×÷²³≤≥–−"
@@ -60,6 +68,10 @@ def dataset(folder, split):
         ):
             continue
         name = row["source_file"]
+        if name not in names:
+            if selected is not None:
+                continue
+            raise ValueError(f"Unexpected document: {name}")
         group = lookup[name]
         seen.add(name)
         tokens, tags = row["tokens"], row["labels"]

@@ -1,0 +1,11 @@
+{
+  "train": [
+    "7d77dc.pdf",
+    "bc7a25.pdf",
+    "CS(CU)-S9_12_18_24_28PKV_PAPAMY1303008CE.pdf",
+    "3b1bf1.pdf",
+    "panasonic-inverter-ac_compress (1).pdf"
+  ],
+  "validation": ["f4bef9.pdf"],
+  "test": ["25ae1b.pdf"]
+}

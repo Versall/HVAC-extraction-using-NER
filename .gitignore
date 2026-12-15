@@ -1,7 +1,12 @@
 .venv/
 __pycache__/
-data/
+data/*
+!data/contextual/
+data/contextual/*
+!data/contextual/*.jsonl
 work/
 runs/
+*.pt
 *.pyc
 .pytest_cache/
+.ruff_cache/

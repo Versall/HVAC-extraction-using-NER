@@ -23,14 +23,27 @@ def main():
         if command in ("extract", "predict"):
             p.add_argument("--mode", choices=["auto", "direct", "ocr"], default="auto")
         if command in ("train", "predict"):
-            p.add_argument("--batch", type=positive, default=8)
+            p.add_argument(
+                "--batch", type=positive, default=2 if command == "train" else 8
+            )
         if command == "predict":
             p.add_argument("--checkpoint", type=Path, default="runs/baseline/best.pt")
         if command == "train":
             p.add_argument("--epochs", type=positive, default=30)
-            p.add_argument("--split", type=Path, default="split.json")
+            p.add_argument("--split", type=Path, default="split.complete.json")
 
-            p.add_argument("--require-cuda", action="store_true")
+            p.add_argument("--documents", nargs="+")
+            p.add_argument("--resume", action="store_true")
+            p.add_argument("--check", action="store_true")
+            p.add_argument("--threads", type=positive, default=4)
+            p.add_argument("--save-every", type=positive, default=1000)
+            p.add_argument("--patience", type=positive, default=5)
+            p.add_argument("--accumulate", type=positive, default=16)
+            p.add_argument("--bert-lr", type=float, default=2e-5)
+            p.add_argument("--head-lr", type=float, default=1e-4)
+            devices = p.add_mutually_exclusive_group()
+            devices.add_argument("--require-cuda", action="store_true")
+            devices.add_argument("--cpu", action="store_true")
     a = parser.parse_args()
     if not a.input.exists():
         parser.error(f"Input missing: {a.input}")

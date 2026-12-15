@@ -23,13 +23,40 @@ def collate(rows, vocab):
     return chars, labels
 
 
+CTE_NORM = "rmsnorm-post-v1"
+
+
+class RMSCharacterLayer(nn.TransformerEncoderLayer):
+    def __init__(self):
+        super().__init__(128, 4, 512, 0.1, "gelu", batch_first=True)
+        self.norm1 = nn.RMSNorm(128, eps=1e-6)
+        self.norm2 = nn.RMSNorm(128, eps=1e-6)
+
+    def forward(self, src, src_mask=None, src_key_padding_mask=None, is_causal=False):
+        # The fused TransformerEncoderLayer inference path assumes LayerNorm.
+        attention = self.self_attn(
+            src,
+            src,
+            src,
+            attn_mask=src_mask,
+            key_padding_mask=src_key_padding_mask,
+            need_weights=False,
+            is_causal=is_causal,
+        )[0]
+        x = self.norm1(src + self.dropout1(attention))
+        ff = self.linear2(self.dropout(self.activation(self.linear1(x))))
+        return self.norm2(x + self.dropout2(ff))
+
+
 class CharacterEncoder(nn.Module):
-    def __init__(self, size, hidden):
+    def __init__(self, size, hidden, legacy=False):
         super().__init__()
         self.emb = nn.Embedding(size, 128, padding_idx=0)
         self.pos = nn.Embedding(65, 128)
         self.layers = nn.TransformerEncoder(
-            nn.TransformerEncoderLayer(128, 4, 512, 0.1, "gelu", batch_first=True),
+            nn.TransformerEncoderLayer(128, 4, 512, 0.1, "gelu", batch_first=True)
+            if legacy
+            else RMSCharacterLayer(),
             2,
             enable_nested_tensor=False,
         )
@@ -44,7 +71,7 @@ class CharacterEncoder(nn.Module):
 
 
 class HVACModel(nn.Module):
-    def __init__(self, size, config=None):
+    def __init__(self, size, config=None, *, legacy=False):
         super().__init__()
         self.bert = (
             BertModel.from_pretrained(
@@ -54,7 +81,7 @@ class HVACModel(nn.Module):
             else BertModel(config, add_pooling_layer=False)
         )
         hidden = self.bert.config.hidden_size
-        self.cte = CharacterEncoder(size, hidden)
+        self.cte = CharacterEncoder(size, hidden, legacy)
         self.head = nn.Linear(hidden, len(LABELS))
 
     def forward(self, chars):
@@ -79,7 +106,13 @@ def restore(path, device):
     state = torch.load(path, map_location="cpu", weights_only=True)
     if state["labels"] != LABELS:
         raise ValueError("Incompatible labels")
-    model = HVACModel(len(state["vocab"]), BertConfig.from_dict(state["config"]))
+    legacy = "cte.layers.layers.0.norm1.bias" in state["model"]
+    expected = "layernorm" if legacy else CTE_NORM
+    if state.get("cte_norm", expected) != expected:
+        raise ValueError("Incompatible CTE normalization")
+    model = HVACModel(
+        len(state["vocab"]), BertConfig.from_dict(state["config"]), legacy=legacy
+    )
     model.load_state_dict(state["model"])
     return model.to(device).eval(), state["vocab"]
 
