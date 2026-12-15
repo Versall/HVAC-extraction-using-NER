@@ -359,6 +359,58 @@ git add -- data/contextual/*.jsonl
 git diff --cached --stat
 ~~~
 
+## 6. Evaluasi mandiri setelah training
+
+Jalankan dari folder proyek. Sesuaikan jalur best.pt dengan folder eksperimen. Untuk run default RTX 4050 gunakan runs/baseline/best.pt. Skrip memakai CUDA bila tersedia. Tambahkan -Cpu jika diperlukan.
+
+~~~powershell
+.\evaluate.ps1 -Checkpoint runs/rtx5060/best.pt -Partition validation
+.\evaluate.ps1 -Checkpoint runs/rtx5060/best.pt -Partition test
+~~~
+
+Gunakan validasi untuk memilih konfigurasi. Jalankan test setelah keputusan model final. Training masih menghasilkan test.json seperti sebelumnya. Evaluasi mandiri membaca checkpoint tanpa mengubah bobot, history.json atau test.json. Untuk mengulang, pilih folder keluaran baru dengan -Out runs/report02. Bila memori terbatas gunakan -Batch 1.
+
+Alternatif Python dengan jalur data yang dapat diatur
+
+~~~powershell
+.\.venv\Scripts\python.exe -m hvac.evaluate --checkpoint runs/rtx5060/best.pt --input data/contextual --partition test --out runs/report03
+~~~
+
+Simpan sessions.json bersama checkpoint agar pemilihan dokumen training tetap sama. Jika tidak tersedia, default memakai split.json. Gunakan -Split untuk menentukan berkas split yang persis sesuai dengan eksperimen. Fingerprint yang berbeda akan menghentikan evaluasi. Checkpoint lama tanpa fingerprint menghasilkan peringatan dan verified=false. Periksa sendiri versi data dan pembagian dokumen tersebut.
+
+Hasil default berada di subfolder evaluation/best-validation atau evaluation/best-test dalam folder eksperimen.
+
+- metrics.json berisi accuracy token termasuk O, loss cross entropy berbobot atas seluruh token valid, metrik tiap kelas, durasi evaluasi dalam detik, puncak memori CUDA yang dialokasikan PyTorch dan informasi split. Bobot loss berasal dari frekuensi token training.
+- metrics.csv memuat precision, recall, F1 dan support per label serta micro, macro dan weighted. Micro menggabungkan hitungan, macro merata-ratakan semua kelas termasuk kategori tanpa support dengan skor nol, dan weighted memakai support aktual. Label O dan padding dikecualikan dari agregat.
+- token_confusion.csv memuat 15 label BIO termasuk O. Baris merupakan label aktual dan kolom merupakan prediksi.
+- entity_confusion.csv membandingkan kategori pada rentang token yang sama persis. NONE pada baris menandai prediksi tambahan, NONE pada kolom menandai entitas yang terlewat. Batas yang berbeda menghasilkan satu kesalahan dari masing-masing jenis. Evaluasi mengikuti potongan maksimal 510 token sebagaimana training.
+
+~~~powershell
+$r = Get-Content .\runs\rtx5060\evaluation\best-test\metrics.json -Raw | ConvertFrom-Json
+$r.entity.micro
+$r.entity.macro
+$r.entity.weighted
+~~~
+
+### Grafik evaluasi
+
+Setiap evaluasi mandiri membuat PNG di folder yang sama dengan metrics.json. Simpan history.json di samping checkpoint agar grafik setiap epoch ikut dibuat. Hasil test.json saja tidak memuat pasangan label untuk membentuk confusion matrix.
+
+| File | Cara membaca |
+|---|---|
+| token_confusion.png | 15 label BIO, termasuk O |
+| entity_confusion.png | Tujuh kategori dan NONE untuk kesalahan batas atau entitas yang hilang maupun berlebih |
+| training_loss.png | Rata-rata loss micro-batch training setiap epoch selesai |
+| validation_f1.png | Entity Micro F1 pada validasi setiap epoch, termasuk bila evaluasi dijalankan pada test |
+
+Baris menunjukkan kelas aktual dan kolom menunjukkan prediksi. Angka adalah jumlah kasus, titik berarti nol dan intensitas warna adalah persentase dalam baris aktual. Titik oranye pada kurva menandai epoch pertama dengan loss terendah atau F1 tertinggi. Grafik memakai semua epoch yang tercatat, termasuk sesudah epoch terbaik.
+
+Jika metrics.json dan kedua CSV confusion matrix sudah ada, buat ulang PNG tanpa menjalankan model. Sesuaikan kedua jalur agar berasal dari eksperimen yang sama. Perintah ini menimpa PNG bernama sama.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m hvac.visualize --report runs/rtx5060/evaluation/best-test --history runs/rtx5060/history.json
+~~~
+
 ## Anotasi kontekstual
 
 Gunakan data/contextual untuk training. Dataset ini memuat 532.759 kemunculan dari 55.694 teks unik yang sudah diberi keputusan kontekstual oleh agen Codex. Banyak potongan tabel berupa angka berulang. Sebanyak 61.412 baris berisi 78.612 entitas. Setiap baris menyimpan text, tokens, labels dan lokasi sumber. Atribut reviewed=true berarti keputusan anotasi Codex tersedia, termasuk pengulangan teks yang sama. Atribut ini tidak menjamin validasi manusia atau bahwa tiap kemunculan dibaca tersendiri.

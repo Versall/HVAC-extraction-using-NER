@@ -104,6 +104,10 @@ class HVACModel(nn.Module):
 
 def restore(path, device):
     state = torch.load(path, map_location="cpu", weights_only=True)
+    return restore_state(state, device)
+
+
+def restore_state(state, device):
     if state["labels"] != LABELS:
         raise ValueError("Incompatible labels")
     legacy = "cte.layers.layers.0.norm1.bias" in state["model"]

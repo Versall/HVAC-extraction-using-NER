@@ -42,7 +42,11 @@ def records(folder):
 
 
 def dataset(folder, split, selected=None):
-    groups = json.loads(Path(split).read_text(encoding="utf-8-sig"))
+    groups = (
+        dict(split)
+        if isinstance(split, dict)
+        else json.loads(Path(split).read_text(encoding="utf-8-sig"))
+    )
     names = [name for key in ("train", "validation", "test") for name in groups[key]]
     if len(names) != len(set(names)):
         raise ValueError("Document overlap in split")
