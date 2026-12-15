@@ -161,7 +161,7 @@ Gunakan -Check untuk memeriksa konfigurasi dan fingerprint tanpa menjalankan tra
 
 ### 1.7 Mulai eksperimen pertama
 
-Pilih satu baris sesuai GPU. Contoh ini menjalankan satu epoch pada split 9/1/1. Untuk percobaan lebih kecil, lihat bagian 2. Jika ingin langsung menjalankan 30 epoch dengan jadwal learning rate penuh, gunakan bagian 3 atau profil RTX 5060.
+Pilih satu baris sesuai GPU. Contoh ini menjalankan satu epoch pada split 9/1/1. Untuk percobaan lebih kecil, lihat bagian 2. Jika ingin langsung menjalankan training dengan target default (5 epoch untuk RTX 5060 dan 30 untuk train.ps1), gunakan bagian 3 atau profil RTX 5060.
 
 ~~~powershell
 # RTX 4050 Laptop 6 GB, i5-13450HX, RAM 12 GB
@@ -226,18 +226,20 @@ Periksa nama GPU, memori bebas, BF16 dan device saat -Check. Jika CUDA tidak ter
 | Minimal 4096 MiB di luar kondisi di atas | 2 | 16 |
 | Di bawah 4096 MiB | 1 | 32 |
 
+Target default RTX 5060 adalah 5 epoch total, termasuk epoch sebelum resume. Angka 6144 MiB adalah ambang pemilihan batch awal, bukan batas penggunaan VRAM. Jumlah epoch mengatur durasi training. Untuk mengurangi kebutuhan memori per langkah, gunakan -Batch 2 -Accumulate 16. Jika mengubah target saat resume, jadwal learning rate dihitung kembali berdasarkan target baru.
+
 Ini perkiraan awal. Jika memori tidak cukup, tutup aplikasi lain dan gunakan -Batch 2 atau -Batch 1. Tanpa -Accumulate, batch harus membagi 32. Default profil ini menyimpan last.pt setiap 500 pembaruan optimizer dan setiap akhir epoch. Parameter lain mengikuti bagian 3. Contoh dengan pilihan PDF dan resume setelah jeda pada bagian 4 berikut menggunakan folder eksperimen terpisah.
 
 ~~~powershell
 $docs = @('3b1bf1.pdf', 'bc7a25.pdf')
-.\train-rtx5060.ps1 -Documents $docs -Out runs/pair -Epochs 30
+.\train-rtx5060.ps1 -Documents $docs -Out runs/pair -Epochs 5
 ~~~
 
 Setelah berhenti dan menyalin seluruh folder run, ulangi pilihan PDF dan split yang sama di PC berikutnya.
 
 ~~~powershell
 $docs = @('3b1bf1.pdf', 'bc7a25.pdf')
-.\train-rtx5060.ps1 -Resume -Documents $docs -Out runs/pair -Batch 2 -Epochs 30
+.\train-rtx5060.ps1 -Resume -Documents $docs -Out runs/pair -Batch 2 -Epochs 5
 ~~~
 
 ## 2. Pilih dokumen
@@ -289,7 +291,7 @@ Gunakan folder keluaran baru untuk tiap eksperimen. Skrip memakai satu perangkat
 |---|---:|---|
 | -Batch | 2 | Jumlah potongan per forward pass |
 | -Accumulate | 16 | Jumlah batch sebelum pembaruan optimizer |
-| -Epochs | 30 | Target total epoch, termasuk yang sudah selesai |
+| -Epochs | 30 (train.ps1), 5 (RTX 5060) | Target total epoch, termasuk yang sudah selesai |
 | -SaveEvery | 1000 | Interval penyimpanan dalam pembaruan optimizer |
 | -Patience | 5 | Batas epoch berturut-turut tanpa kenaikan micro F1 validasi |
 | -Threads | 4 | Thread komputasi CPU PyTorch |
@@ -371,7 +373,7 @@ Pembagian utama 9/1/1 berdasarkan PDF ada di split.json. Semua bagian memuat tuj
 
 Tokenizer berbasis aturan mempertahankan simbol teknis. Vocabulary Unicode dibentuk dari data training dan karakter dasar HVAC. CTE memakai [REP], maksimum 64 karakter per token, dimensi 128, posisi absolut, dua lapisan Transformer dengan empat head dan FFN 512. Setiap lapisan CTE memakai RMSNorm (dimensi 128, epsilon 1e-6) setelah penjumlahan residual pada self-attention dan feed-forward. Dua lapisan menghasilkan empat RMSNorm dengan skala yang dipelajari. BERT mempertahankan LayerNorm pretrained. Proyeksi ke 768 masuk ke BERT melalui inputs_embeds dengan CLS dan SEP. Maksimum 510 token per potongan. Head linear 15 kelas, softmax, argmax dan perbaikan I- tanpa B- saat membentuk entitas.
 
-AdamW memakai LR 1e-4 untuk CTE dan head serta 2e-5 untuk BERT. Bobot loss adalah invers akar frekuensi kelas training. Warmup 10%, cosine decay, clipping 1, seed 42, BF16 jika didukung dan FP32 untuk perangkat lainnya. Default batch 2 dengan akumulasi 16 langkah, maksimum 30 epoch dan patience 5 berdasarkan micro F1 entitas validasi.
+AdamW memakai LR 1e-4 untuk CTE dan head serta 2e-5 untuk BERT. Bobot loss adalah invers akar frekuensi kelas training. Warmup 10%, cosine decay, clipping 1, seed 42, BF16 jika didukung dan FP32 untuk perangkat lainnya. Default batch 2 dengan akumulasi 16 langkah, target 30 epoch pada train.ps1 atau 5 epoch pada profil RTX 5060 dan patience 5 berdasarkan micro F1 entitas validasi.
 
 runs/baseline memuat best.pt, history.json dan test.json. Evaluasi melaporkan precision, recall, F1 dan support per kelas serta micro tanpa O. Accuracy token mencakup O. Pencocokan entitas mensyaratkan batas dan kategori sama.
 

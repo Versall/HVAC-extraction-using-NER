@@ -3,7 +3,7 @@ param(
     [ValidateRange(0,65535)][int]$Gpu=0,
     [ValidateRange(0,1024)][int]$Batch=0,
     [ValidateRange(0,65535)][int]$Accumulate=0,
-    [int]$Epochs=30, [int]$SaveEvery=500, [int]$Patience=5,
+    [int]$Epochs=5, [int]$SaveEvery=500, [int]$Patience=5,
     [int]$Threads=4, [double]$BertLR=0.00002, [double]$HeadLR=0.0001,
     [string]$Out='runs/rtx5060', [string]$Split='split.json',
     [string[]]$Documents, [switch]$Resume, [switch]$Check
@@ -50,7 +50,7 @@ print(json.dumps(info))
         if (32 % $Batch -ne 0) { throw 'Tentukan -Accumulate untuk batch yang tidak membagi 32.' }
         $Accumulate = [int](32 / $Batch)
     }
-    Write-Host "Batch $Batch x $Accumulate = $($Batch * $Accumulate) | Output $Out"
+    Write-Host "Batch $Batch x $Accumulate = $($Batch * $Accumulate) | Epochs $Epochs | Output $Out"
     $settings = @{
         Batch=$Batch; Accumulate=$Accumulate; Epochs=$Epochs; SaveEvery=$SaveEvery
         Patience=$Patience; Threads=$Threads; BertLR=$BertLR; HeadLR=$HeadLR
