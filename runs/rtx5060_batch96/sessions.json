@@ -1,0 +1,42 @@
+[
+  {
+    "split": {
+      "train": [
+        "a06880.pdf",
+        "61ada5.pdf",
+        "7d77dc.pdf",
+        "bc7a25.pdf",
+        "CS(CU)-S9_12_18_24_28PKV_PAPAMY1303008CE.pdf",
+        "3b1bf1.pdf",
+        "panasonic-inverter-ac_compress (1).pdf",
+        "u8me2e8.pdf",
+        "sm-fd(t)xs09-36lvju-rk(x)s09-36lvju.pdf"
+      ],
+      "validation": [
+        "f4bef9.pdf"
+      ],
+      "test": [
+        "25ae1b.pdf"
+      ]
+    },
+    "fingerprint": "a8f7be88766845e1d7dd7ca81ed66f6bc01fc620e24e677e973ffce5d0220733",
+    "cte_norm": "rmsnorm-post-v1",
+    "device": "cuda",
+    "windows": {
+      "train": 482276,
+      "validation": 12644,
+      "test": 37839
+    },
+    "batch": 96,
+    "accumulate": 1,
+    "epochs": 5,
+    "threads": 4,
+    "save_every": 500,
+    "patience": 5,
+    "head_lr": 0.0001,
+    "bert_lr": 2e-05,
+    "start_epoch": 0,
+    "start_offset": 0,
+    "start_step": 0
+  }
+]

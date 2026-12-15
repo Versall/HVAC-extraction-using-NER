@@ -5,7 +5,6 @@ data/*
 data/contextual/*
 !data/contextual/*.jsonl
 work/
-runs/
 *.pt
 *.pyc
 .pytest_cache/
