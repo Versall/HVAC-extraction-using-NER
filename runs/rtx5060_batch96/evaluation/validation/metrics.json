@@ -1,0 +1,199 @@
+{
+  "accuracy": 0.9833642370269776,
+  "loss": 0.06104942263985958,
+  "token": {
+    "B-COMPONENT": {
+      "precision": 0.8361423220973783,
+      "recall": 0.9674972914409534,
+      "f1": 0.8970366649924661,
+      "support": 1846
+    },
+    "I-COMPONENT": {
+      "precision": 0.8773173391494002,
+      "recall": 0.9634730538922156,
+      "f1": 0.91837899543379,
+      "support": 1670
+    },
+    "B-REFRIGERANT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 14
+    },
+    "I-REFRIGERANT": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 0
+    },
+    "B-PRESSURE_UNIT": {
+      "precision": 0.9583333333333334,
+      "recall": 1.0,
+      "f1": 0.9787234042553191,
+      "support": 46
+    },
+    "I-PRESSURE_UNIT": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 0
+    },
+    "B-TEMPERATURE_UNIT": {
+      "precision": 0.9974747474747475,
+      "recall": 0.9974747474747475,
+      "f1": 0.9974747474747475,
+      "support": 396
+    },
+    "I-TEMPERATURE_UNIT": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.8571428571428571,
+      "support": 3
+    },
+    "B-POWER_UNIT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 72
+    },
+    "I-POWER_UNIT": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 0
+    },
+    "B-ENERGY_UNIT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 5
+    },
+    "I-ENERGY_UNIT": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 0
+    },
+    "B-CAPACITY_UNIT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 78
+    },
+    "I-CAPACITY_UNIT": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 0
+    },
+    "micro": {
+      "precision": 0.8737737083060824,
+      "recall": 0.9704600484261501,
+      "f1": 0.9195824251462659,
+      "support": 4130
+    },
+    "macro": {
+      "precision": 0.6013762672896329,
+      "recall": 0.6377460780577083,
+      "f1": 0.6177683335213701,
+      "support": 4130
+    },
+    "weighted": {
+      "precision": 0.8762644107275042,
+      "recall": 0.9704600484261501,
+      "f1": 0.9203911164933886,
+      "support": 4130
+    }
+  },
+  "entity": {
+    "COMPONENT": {
+      "precision": 0.7637241985068072,
+      "recall": 0.9420368364030336,
+      "f1": 0.8435605141886976,
+      "support": 1846
+    },
+    "REFRIGERANT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 14
+    },
+    "PRESSURE_UNIT": {
+      "precision": 0.9583333333333334,
+      "recall": 1.0,
+      "f1": 0.9787234042553191,
+      "support": 46
+    },
+    "TEMPERATURE_UNIT": {
+      "precision": 0.992462311557789,
+      "recall": 0.9974747474747475,
+      "f1": 0.9949622166246851,
+      "support": 396
+    },
+    "POWER_UNIT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 72
+    },
+    "ENERGY_UNIT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 5
+    },
+    "CAPACITY_UNIT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 78
+    },
+    "micro": {
+      "precision": 0.8122406639004149,
+      "recall": 0.9560439560439561,
+      "f1": 0.8782950084127874,
+      "support": 2457
+    },
+    "macro": {
+      "precision": 0.9592171204854185,
+      "recall": 0.9913587976968259,
+      "f1": 0.9738923050098146,
+      "support": 2457
+    },
+    "weighted": {
+      "precision": 0.8204856651012551,
+      "recall": 0.9560439560439561,
+      "f1": 0.8812531638467462,
+      "support": 2457
+    }
+  },
+  "seconds": 6.849380199993902,
+  "device": "cuda",
+  "batch": 32,
+  "peak_allocated_mib": 471.85009765625,
+  "checkpoint": "runs\\rtx5060_batch96\\best.pt",
+  "epoch": 5,
+  "partition": "validation",
+  "split": {
+    "train": [
+      "a06880.pdf",
+      "61ada5.pdf",
+      "7d77dc.pdf",
+      "bc7a25.pdf",
+      "CS(CU)-S9_12_18_24_28PKV_PAPAMY1303008CE.pdf",
+      "3b1bf1.pdf",
+      "panasonic-inverter-ac_compress (1).pdf",
+      "u8me2e8.pdf",
+      "sm-fd(t)xs09-36lvju-rk(x)s09-36lvju.pdf"
+    ],
+    "validation": [
+      "f4bef9.pdf"
+    ],
+    "test": [
+      "25ae1b.pdf"
+    ]
+  },
+  "fingerprint": "a8f7be88766845e1d7dd7ca81ed66f6bc01fc620e24e677e973ffce5d0220733",
+  "verified": true,
+  "windows": 12644
+}
