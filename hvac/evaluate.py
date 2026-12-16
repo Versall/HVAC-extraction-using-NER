@@ -108,9 +108,61 @@ def run(a):
     weights = counts.float().clamp_min(1).rsqrt()
     out = a.out or ck.parent / "evaluation" / (ck.stem + "-" + a.partition)
     out.mkdir(parents=True, exist_ok=False)
-    loader = DataLoader(
-        data[a.partition], batch_size=a.batch, collate_fn=partial(collate, vocab=vocab)
+    parts = (
+        ("train", "validation") if a.partition == "train-validation" else (a.partition,)
     )
+    reports = {}
+    for part in parts:
+        folder = out / part if len(parts) > 1 else out
+        folder.mkdir(exist_ok=True)
+        print(f"Evaluating {part}: {len(data[part])} windows on {device}", flush=True)
+        loader = DataLoader(
+            data[part], batch_size=a.batch, collate_fn=partial(collate, vocab=vocab)
+        )
+        reports[part] = export_report(
+            model,
+            loader,
+            device,
+            weights,
+            folder,
+            checkpoint=str(ck),
+            epoch=epoch,
+            partition=part,
+            split=groups,
+            fingerprint=signature,
+            verified=verified,
+            batch=a.batch,
+        )
+    if len(parts) == 1:
+        return reports[a.partition]
+    with (out / "comparison.csv").open("w", newline="", encoding="utf-8-sig") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(
+            [
+                "partition",
+                "windows",
+                "loss",
+                "token_accuracy",
+                "entity_micro_f1",
+                "entity_macro_f1",
+                "entity_weighted_f1",
+            ]
+        )
+        for part, r in reports.items():
+            writer.writerow(
+                [
+                    part,
+                    r["windows"],
+                    r["loss"],
+                    r["accuracy"],
+                    *[r["entity"][m]["f1"] for m in ("micro", "macro", "weighted")],
+                ]
+            )
+    return reports
+
+
+def export_report(model, loader, device, weights, out, **metadata):
+    ck = Path(metadata["checkpoint"])
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
     start = time.perf_counter()
@@ -118,16 +170,10 @@ def run(a):
     report.update(
         seconds=time.perf_counter() - start,
         device=str(device),
-        batch=a.batch,
+        **metadata,
         peak_allocated_mib=torch.cuda.max_memory_allocated() / 2**20
         if device.type == "cuda"
         else None,
-        checkpoint=str(ck),
-        epoch=epoch,
-        partition=a.partition,
-        split=groups,
-        fingerprint=signature,
-        verified=verified,
         windows=len(loader.dataset),
     )
     for key, matrix, names in [
@@ -164,7 +210,11 @@ def run(a):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--checkpoint", type=Path, required=True)
-    p.add_argument("--partition", choices=["validation", "test"], default="test")
+    p.add_argument(
+        "--partition",
+        choices=["train", "validation", "train-validation", "test"],
+        default="test",
+    )
     p.add_argument("--input", type=Path, default=Path("data/contextual"))
     p.add_argument("--split", type=Path)
     p.add_argument("--out", type=Path)

@@ -361,6 +361,17 @@ git diff --cached --stat
 
 ## 6. Evaluasi mandiri setelah training
 
+Untuk membandingkan train dan validation dengan checkpoint yang sama, jalankan dari folder proyek di PC training.
+
+~~~powershell
+.\evaluate.ps1 -Checkpoint runs/rtx5060_batch96/best.pt -Partition train-validation -Batch 32
+~~~
+
+Mode train-validation menghasilkan dua subfolder train dan validation dalam runs/rtx5060_batch96/evaluation/best-train-validation serta comparison.csv berisi loss, akurasi token dan F1 entitas micro, macro, weighted. Jika memakai -Out, dua subfolder dan CSV disimpan di lokasi tersebut. Gunakan -Partition train untuk data latih saja. Python mendukung --partition train dan --partition train-validation. Evaluasi memakai split dari sessions.json jika tersedia dan tidak menghitung skor test pada mode gabungan.
+
+Skor train dihitung ulang dalam mode evaluasi tanpa dropout pada checkpoint terpilih. Loss ini bisa berbeda dari rata-rata training loss per epoch di history.json. Grafik epoch tetap berasal dari history.json. Bandingkan selisih F1 train dan validation sebagai salah satu indikator generalisasi.
+
+
 Jalankan dari folder proyek. Sesuaikan jalur best.pt dengan folder eksperimen. Untuk run default RTX 4050 gunakan runs/baseline/best.pt. Skrip memakai CUDA bila tersedia. Tambahkan -Cpu jika diperlukan.
 
 ~~~powershell
