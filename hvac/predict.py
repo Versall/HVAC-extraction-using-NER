@@ -11,6 +11,7 @@ import torch
 from .data import CATEGORIES, LABELS, TOKEN, entities
 from .extract import extract
 from .model import collate, precision, restore
+from .samples import build as build_samples
 
 COLORS = [
     (1, 0.85, 0),
@@ -176,6 +177,7 @@ def infer(args):
     if args.test:
         results = predict_rows(reviewed_rows(files), model, vocab, device, args.batch)
         export_test(args.out, results)
+        build_samples(args.out / "predictions.jsonl", args.out / "samples.html")
         return
     extract(args.input, args.out, args.mode)
     with (args.out / (args.input.name + ".jsonl")).open(encoding="utf8") as stream:

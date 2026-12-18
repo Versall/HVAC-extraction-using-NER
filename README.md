@@ -466,6 +466,18 @@ Perintah membaca best.pt dan split sesi terakhir di sessions.json. Jika sessions
 
 Hasil entities.csv dan predictions.jsonl disimpan di prediction/test_jsonl dalam folder checkpoint. Untuk mengulang prediksi, pilih folder baru dengan --out agar hasil lama tetap utuh.
 
+### Visualisasi kalimat dan hasil prediksi
+
+Perintah `predict --test` juga membuat `samples.html`. Buka file ini di browser untuk mencari teks atau ID, memilih kategori dan membandingkan hasil prediksi dengan anotasi acuan. Kolom kiri berisi fragmen yang seluruh entitasnya cocok, termasuk fragmen tanpa entitas. Kolom kanan menampilkan token yang berbeda, prediksi BIO yang direkonstruksi dari batas entitas, dan label BIO acuan pada posisi yang sama. O berarti di luar entitas. Hijau berarti kategori serta batas token cocok. Jingga menandai prediksi tanpa pasangan tepat, sedangkan ungu menandai entitas acuan yang tidak cocok. Confidence merupakan rata-rata probabilitas token prediksi dalam entitas.
+
+Untuk membuat ulang visualisasi dari hasil yang sudah ada tanpa menjalankan model, gunakan perintah berikut.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m hvac.samples --input runs/rtx5060_batch96/prediction/test_jsonl/predictions.jsonl
+~~~
+
+File HTML menyimpan semua teks dan anotasi test secara lokal. Gunakan `--out` untuk menentukan lokasi file HTML lain.
+
 ## Prediksi PDF
 
 Gunakan PDF yang tersedia di PC dan checkpoint terbaik dari run yang selesai. Untuk contoh bagian 1.7, ganti runs/baseline/best.pt dengan runs/trial4050/best.pt atau runs/trial5060/best.pt. Pilih folder keluaran baru. Untuk PDF pindai ikuti bagian OCR di bawah.

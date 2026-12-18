@@ -119,3 +119,8 @@ class Pipeline(unittest.TestCase):
                 [[x["entity"] for x in json.loads(line)["predictions"]] for line in results],
                 [["Fan"], ["R32"]],
             )
+            html = (out / "samples.html").read_text(encoding="utf8")
+            self.assertIn("Fan", html)
+            self.assertIn("R32", html)
+            self.assertIn("Prediksi tambahan", html)
+            self.assertNotIn("skip", html)
