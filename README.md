@@ -438,7 +438,49 @@ Jika metrics.json dan kedua CSV confusion matrix sudah ada, buat ulang PNG tanpa
 
 ## Arsitektur dan keluaran
 
-Tokenizer berbasis aturan mempertahankan simbol teknis. Vocabulary Unicode dibentuk dari data training dan karakter dasar HVAC. CTE memakai [REP], maksimum 64 karakter per token, dimensi 128, posisi absolut, dua lapisan Transformer dengan empat head dan FFN 512. Setiap lapisan CTE memakai RMSNorm (dimensi 128, epsilon 1e-6) setelah penjumlahan residual pada self-attention dan feed-forward. Dua lapisan menghasilkan empat RMSNorm dengan skala yang dipelajari. BERT mempertahankan LayerNorm pretrained. Proyeksi ke 768 masuk ke BERT melalui inputs_embeds dengan CLS dan SEP. Maksimum 510 token per potongan. Head linear 15 kelas, softmax, argmax dan perbaikan I- tanpa B- saat membentuk entitas.
+### Character Transformer Encoder (CTE)
+
+CTE membentuk satu vektor untuk setiap token dari karakter penyusunnya. BERT kemudian mengolah urutan vektor tersebut untuk mempelajari hubungan antartoken. Misalnya, token `kW` memiliki susunan karakter yang sama dalam *power input 2 kW* dan *cooling capacity 2 kW*. Konteks yang membantu membedakan `POWER_UNIT` dari `CAPACITY_UNIT` tersedia ketika BERT memproses seluruh potongan teks.
+
+~~~mermaid
+flowchart TD
+    A["Token R410A"] --> B["Karakter dengan penanda awal: [REP] R 4 1 0 A"]
+    B --> C["Embedding karakter + posisi absolut (6 x 128)"]
+    C --> D["Dua lapisan Transformer karakter dengan RMSNorm"]
+    D --> E["Ambil vektor [REP] (128)"]
+    E --> F["Proyeksi linear dari 128 ke 768"]
+    F --> G["Susun semua vektor token di antara [CLS] dan [SEP]"]
+    G --> H["BERT Base Cased"]
+    H --> I["Klasifikasi linear per token (15 kelas BIO)"]
+~~~
+
+#### Dari karakter ke vektor token
+
+1. **Tokenisasi.** Fungsi `tokenize` di [hvac/data.py](hvac/data.py) mempertahankan bentuk teknis seperti `R410A` dan `5°C` sebagai token utuh. Kosakata karakter menggabungkan karakter dasar HVAC dengan karakter yang muncul pada data latih.
+2. **Pengodean.** Fungsi `collate` di [hvac/model.py](hvac/model.py) menambahkan `[REP]` di awal setiap token dan mengambil maksimal 64 karakter pertama. Karakter di luar kosakata memakai `[UNK]`. Posisi `[PAD]` menyamakan panjang masukan dalam satu batch dan diabaikan oleh mekanisme perhatian.
+3. **Embedding.** `CharacterEncoder` menjumlahkan vektor karakter dengan vektor posisi absolut yang dipelajari. Tersedia 65 posisi, termasuk posisi awal untuk `[REP]`. Sebelum padding, `R410A` menghasilkan enam vektor berdimensi 128.
+4. **Representasi token.** Setelah dua lapisan Transformer, keluaran pada posisi `[REP]` merangkum karakter dalam token. Lapisan linear memproyeksikan vektor ini dari 128 ke 768 dimensi sesuai ukuran masukan BERT Base.
+
+#### Struktur setiap lapisan CTE
+
+Kelas `RMSCharacterLayer` menerapkan dua blok residual. Setiap blok menggunakan RMSNorm setelah penjumlahan residual (*post-norm*).
+
+| Tahap | Operasi |
+|---|---|
+| Self-attention | Empat head, masing-masing 32 dimensi, mempelajari hubungan antarkarakter dalam satu token |
+| Residual pertama | Jumlahkan masukan dengan keluaran attention setelah dropout, lalu terapkan RMSNorm |
+| Feed-forward | Proyeksi 128 → 512, aktivasi GELU, dropout, lalu proyeksi 512 → 128 |
+| Residual kedua | Jumlahkan hasil blok pertama dengan keluaran feed-forward setelah dropout, lalu terapkan RMSNorm |
+
+Dropout menggunakan probabilitas 0,1. RMSNorm membagi vektor dengan akar rata-rata kuadrat komponennya yang ditambah epsilon `1e-6`, lalu mengalikan hasilnya dengan skala yang dipelajari per dimensi. Dua lapisan CTE memiliki total empat RMSNorm. BERT tetap menggunakan LayerNorm bawaan model pralatih.
+
+#### Integrasi dengan BERT dan keluaran BIO
+
+`HVACModel.forward` menyusun kembali vektor token sesuai urutan teks dan menambahkan embedding `[CLS]` dan `[SEP]` dari BERT. Setiap potongan memuat maksimal 510 token teks sehingga totalnya tidak melebihi 512 posisi. Vektor CTE masuk langsung melalui `inputs_embeds`, tanpa pemecahan ulang menjadi subtoken WordPiece.
+
+Untuk setiap token teks, klasifikator linear menghasilkan 15 skor, yaitu `O` serta pasangan `B-` dan `I-` untuk tujuh kategori entitas. Saat prediksi, softmax mengubah skor menjadi probabilitas dan argmax memilih label. Fungsi `entities` memperlakukan `I-` tanpa pendahulu yang sesuai sebagai awal entitas baru.
+
+### Training dan evaluasi
 
 AdamW memakai LR 1e-4 untuk CTE dan head serta 2e-5 untuk BERT. Bobot loss adalah invers akar frekuensi kelas training. Warmup 10%, cosine decay, clipping 1, seed 42, BF16 jika didukung dan FP32 untuk perangkat lainnya. Default batch 2 dengan akumulasi 16 langkah, target 30 epoch pada train.ps1 atau 5 epoch pada profil RTX 5060 dan patience 5 berdasarkan micro F1 entitas validasi.
 
