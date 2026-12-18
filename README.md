@@ -61,7 +61,7 @@ Skor uji menunjukkan kinerja pada satu dokumen yang tidak digunakan untuk pelati
 
 ## Ucapan Terima Kasih
 
-Kami mengucapkan terima kasih kepada **Kak Fahmi** atas bantuan dan dukungannya selama pengerjaan proyek ini.
+Saya selaku penulis ke-tiga mengucapkan terima kasih kepada **Kak Fahmi** atas bantuan compute source untuk pengerjaan proyek ini.
 
 ## Kontak penulis
 
