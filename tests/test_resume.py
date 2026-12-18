@@ -8,6 +8,7 @@ from unittest.mock import patch
 import torch
 from transformers import BertConfig
 
+from hvac.evaluate import run
 from hvac.model import HVACModel
 from hvac.train import atomic, train
 
@@ -32,7 +33,6 @@ class Resume(unittest.TestCase):
                                 "text": "Fan",
                                 "labels": ["B-COMPONENT"],
                                 "reviewed": True,
-                                "annotation_source": "codex_context",
                             }
                         ),
                         file=stream,
@@ -96,6 +96,17 @@ class Resume(unittest.TestCase):
                 train(a)
                 self.assertEqual(read()["epoch"], 3)
                 self.assertTrue((a.out / "test.json").is_file())
+                result = run(SimpleNamespace(
+                    checkpoint=a.out / "best.pt", input=root, split=None,
+                    partition="all", batch=2, cpu=True, out=None,
+                ))
+                self.assertEqual(list(result), ["train", "validation", "test", "overall"])
+                self.assertEqual(result["overall"]["windows"], 9)
+                self.assertEqual(result["overall"]["entity"]["micro"]["support"], 9)
+                folder = a.out / "evaluation" / "best-all"
+                self.assertEqual(len((folder / "comparison.csv").read_bytes().splitlines()), 5)
+                for part in result:
+                    self.assertTrue((folder / part / "entity_confusion.csv").is_file())
                 a.documents = ["b"]
                 with self.assertRaises(ValueError):
                     train(a)
@@ -109,7 +120,6 @@ class Resume(unittest.TestCase):
                                 "text": "Motor",
                                 "labels": ["B-COMPONENT"],
                                 "reviewed": True,
-                                "annotation_source": "codex_context",
                             }
                         ),
                         file=stream,

@@ -1,6 +1,6 @@
 param(
     [string]$Checkpoint='runs/rtx5060/best.pt',
-    [ValidateSet('train','validation','train-validation','test')][string]$Partition='test',
+    [ValidateSet('train','validation','train-validation','test','all')][string]$Partition='test',
     [int]$Batch=4, [string]$Out, [string]$Split, [switch]$Cpu
 )
 Set-Location $PSScriptRoot

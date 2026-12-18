@@ -203,7 +203,6 @@ def train(args):
             "vocab": vocab,
             "labels": LABELS,
             "config": model.bert.config.to_dict(),
-            "annotation_source": "codex_context",
             "epoch": epoch,
             "fingerprint": signature,
             "cte_norm": CTE_NORM,
@@ -307,6 +306,6 @@ def train(args):
     del winner
     report = evaluate_split("test")
     report.update(
-        annotation_source="codex_context", split=groups, best_epoch=best_epoch
+        split=groups, best_epoch=best_epoch
     )
     atomic(out / "test.json", report)

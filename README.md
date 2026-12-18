@@ -244,7 +244,7 @@ $docs = @('3b1bf1.pdf', 'bc7a25.pdf')
 
 ## 2. Pilih dokumen
 
-Default split.json membagi 11 PDF berdasarkan dokumen sumber. Sembilan PDF untuk training, satu untuk validasi dan satu untuk test. Hanya baris reviewed=true dengan annotation_source=codex_context yang masuk. Status ini menyatakan anotasi Codex tersedia. Kualitas semantik tetap memerlukan validasi manusia.
+Default split.json membagi 11 PDF berdasarkan dokumen sumber. Sembilan PDF untuk training, satu untuk validasi dan satu untuk test. Hanya baris reviewed=true yang masuk. Kualitas semantik tetap memerlukan validasi manusia.
 
 | Peran | Dokumen |
 |---|---|
@@ -361,13 +361,27 @@ git diff --cached --stat
 
 ## 6. Evaluasi mandiri setelah training
 
+Untuk mengevaluasi seluruh data dalam split checkpoint, jalankan satu perintah dari folder proyek.
+
+~~~powershell
+.\evaluate.ps1 -Checkpoint runs/rtx5060_batch96/best.pt -Partition all -Batch 32
+~~~
+
+Padanannya di Python adalah `python -m hvac.evaluate --checkpoint runs/rtx5060_batch96/best.pt --partition all --batch 32`. Hasil tersimpan di `runs/rtx5060_batch96/evaluation/best-all/`. Gunakan `-Out` dengan folder baru untuk mengulang evaluasi.
+
+- `train/`, `validation/` dan `test/` berisi metrik dan confusion matrix masing-masing split.
+- `overall/` merangkum semua split dengan menjumlahkan confusion matrix dan komponen loss berbobot. Data hanya diprediksi sekali.
+- `comparison.csv` membandingkan keempat laporan. Gunakan skor test untuk menilai generalisasi karena overall juga mencakup data latih.
+
+Split standar mencakup 11 dokumen. Jika training memakai subset dokumen, evaluasi mengikuti subset dalam sessions.json agar fingerprint sesuai. Tanpa -Partition, perintah tetap mengevaluasi test saja.
+
 Untuk membandingkan train dan validation dengan checkpoint yang sama, jalankan dari folder proyek di PC training.
 
 ~~~powershell
 .\evaluate.ps1 -Checkpoint runs/rtx5060_batch96/best.pt -Partition train-validation -Batch 32
 ~~~
 
-Mode train-validation menghasilkan dua subfolder train dan validation dalam runs/rtx5060_batch96/evaluation/best-train-validation serta comparison.csv berisi loss, akurasi token dan F1 entitas micro, macro, weighted. Jika memakai -Out, dua subfolder dan CSV disimpan di lokasi tersebut. Gunakan -Partition train untuk data latih saja. Python mendukung --partition train dan --partition train-validation. Evaluasi memakai split dari sessions.json jika tersedia dan tidak menghitung skor test pada mode gabungan.
+Mode train-validation menghasilkan dua subfolder train dan validation dalam runs/rtx5060_batch96/evaluation/best-train-validation serta comparison.csv berisi loss, akurasi token dan F1 entitas micro, macro, weighted. Jika memakai -Out, dua subfolder dan CSV disimpan di lokasi tersebut. Gunakan -Partition train untuk data latih saja. Python mendukung --partition train dan --partition train-validation. Evaluasi memakai split dari sessions.json jika tersedia dan tidak menghitung skor test pada mode train-validation.
 
 Skor train dihitung ulang dalam mode evaluasi tanpa dropout pada checkpoint terpilih. Loss ini bisa berbeda dari rata-rata training loss per epoch di history.json. Grafik epoch tetap berasal dari history.json. Bandingkan selisih F1 train dan validation sebagai salah satu indikator generalisasi.
 
@@ -426,7 +440,7 @@ Jika metrics.json dan kedua CSV confusion matrix sudah ada, buat ulang PNG tanpa
 
 Gunakan data/contextual untuk training. Dataset ini memuat 532.759 kemunculan dari 55.694 teks unik yang sudah diberi keputusan kontekstual oleh agen Codex. Banyak potongan tabel berupa angka berulang. Sebanyak 61.412 baris berisi 78.612 entitas. Setiap baris menyimpan text, tokens, labels dan lokasi sumber. Atribut reviewed=true berarti keputusan anotasi Codex tersedia, termasuk pengulangan teks yang sama. Atribut ini tidak menjamin validasi manusia atau bahwa tiap kemunculan dibaca tersendiri.
 
-Antrean 11 dokumen sudah kosong. Status selesai mencakup fragmen yang diekstrak dan memiliki token. Label mengikuti teks asli termasuk jika ekstraksi tabel atau OCR perlu diverifikasi. Simpan anotasi baru dalam JSONL sesuai dokumen sumber dengan annotation_source bernilai codex_context untuk hasil Codex. Periksa kembali kecocokan teks asli, indeks token dan halaman sebelum memindahkan baris dari antrean. Jalankan audit.py setelah koreksi.
+Antrean 11 dokumen sudah kosong. Status selesai mencakup fragmen yang diekstrak dan memiliki token. Label mengikuti teks asli termasuk jika ekstraksi tabel atau OCR perlu diverifikasi. Simpan anotasi baru dalam JSONL sesuai dokumen sumber. Periksa kembali kecocokan teks asli, indeks token dan halaman sebelum memindahkan baris dari antrean. Jalankan audit.py setelah koreksi.
 
 Urutan label mengikuti token. O berarti di luar entitas. B- menandai token pertama, I- menandai kelanjutan kategori yang sama. Tujuh kategori adalah COMPONENT, REFRIGERANT, PRESSURE_UNIT, TEMPERATURE_UNIT, POWER_UNIT, ENERGY_UNIT, CAPACITY_UNIT. Pada frasa Total capacity(kW) / Input power(W), kW menyatakan kapasitas dan W menyatakan daya. Angka dan satuan yang menyatu seperti 28°C tetap satu token.
 
@@ -439,6 +453,18 @@ Tokenizer berbasis aturan mempertahankan simbol teknis. Vocabulary Unicode diben
 AdamW memakai LR 1e-4 untuk CTE dan head serta 2e-5 untuk BERT. Bobot loss adalah invers akar frekuensi kelas training. Warmup 10%, cosine decay, clipping 1, seed 42, BF16 jika didukung dan FP32 untuk perangkat lainnya. Default batch 2 dengan akumulasi 16 langkah, target 30 epoch pada train.ps1 atau 5 epoch pada profil RTX 5060 dan patience 5 berdasarkan micro F1 entitas validasi.
 
 runs/baseline memuat best.pt, history.json dan test.json. Evaluasi melaporkan precision, recall, F1 dan support per kelas serta micro tanpa O. Accuracy token mencakup O. Pencocokan entitas mensyaratkan batas dan kategori sama.
+
+## Prediksi JSONL test
+
+Gunakan perintah berikut untuk memprediksi data test tanpa PDF atau OCR.
+
+```powershell
+.\.venv\Scripts\python.exe -m hvac predict --test --run runs/rtx5060_batch96 --batch 16
+```
+
+Perintah membaca best.pt dan split sesi terakhir di sessions.json. Jika sessions.json tidak ada, program membaca split.json di root proyek. Hanya fragmen reviewed=true dari data/contextual yang diproses. Gunakan --data untuk memilih folder JSONL lain atau --checkpoint sebagai pengganti --run untuk memilih file model.
+
+Hasil entities.csv dan predictions.jsonl disimpan di prediction/test_jsonl dalam folder checkpoint. Untuk mengulang prediksi, pilih folder baru dengan --out agar hasil lama tetap utuh.
 
 ## Prediksi PDF
 

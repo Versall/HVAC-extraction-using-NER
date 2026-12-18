@@ -39,7 +39,6 @@ class Pipeline(unittest.TestCase):
                                 text=word,
                                 labels=["O"],
                                 reviewed=True,
-                                annotation_source="codex_context",
                             )
                         ),
                         file=f,
@@ -96,3 +95,27 @@ class Pipeline(unittest.TestCase):
             export(src, root, predict(rows, model, vocab, device, 2))
             with pdf.open(root / "highlighted.pdf") as doc:
                 self.assertEqual(len(list(doc[0].annots())), 4)
+
+            from unittest.mock import patch
+            from hvac.__main__ import main
+
+            (root / "sessions.json").write_text(
+                json.dumps([{"split": {"test": ["sample.pdf"]}}])
+            )
+            out = root / "test_out"
+            with (root / "sample.pdf.jsonl").open("w") as f:
+                for word in ["Fan", "R32", "skip"]:
+                    print(json.dumps(dict(
+                        rows[0], text=word, tokens=[word], labels=["O"],
+                        reviewed=word != "skip",
+                    )), file=f)
+            with patch("sys.argv", [
+                "hvac", "predict", "--test", "--checkpoint", str(ckpt),
+                "--data", str(root), "--out", str(out),
+            ]):
+                main()
+            results = (out / "predictions.jsonl").read_text().splitlines()
+            self.assertEqual(
+                [[x["entity"] for x in json.loads(line)["predictions"]] for line in results],
+                [["Fan"], ["R32"]],
+            )

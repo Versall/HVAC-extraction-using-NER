@@ -35,7 +35,7 @@ def summarize(matrix, names):
 
 
 @torch.inference_mode()
-def measure(model, loader, device, weights):
+def collect(model, loader, device, weights):
     model.eval()
     token = torch.zeros(len(LABELS), len(LABELS), dtype=torch.long)
     span = torch.zeros(len(CATEGORIES) + 1, len(CATEGORIES) + 1, dtype=torch.long)
@@ -63,6 +63,14 @@ def measure(model, loader, device, weights):
             )
             for pos in gold.keys() | found.keys():
                 span[gold.get(pos, missing), found.get(pos, missing)] += 1
+    return token, span, numerator, denominator
+
+
+def measure(model, loader, device, weights):
+    return metrics(*collect(model, loader, device, weights))
+
+
+def metrics(token, span, numerator, denominator):
     return (
         {
             "accuracy": int(token.diag().sum()) / int(token.sum()),
@@ -108,10 +116,16 @@ def run(a):
     weights = counts.float().clamp_min(1).rsqrt()
     out = a.out or ck.parent / "evaluation" / (ck.stem + "-" + a.partition)
     out.mkdir(parents=True, exist_ok=False)
-    parts = (
-        ("train", "validation") if a.partition == "train-validation" else (a.partition,)
-    )
+    parts = {
+        "train-validation": ("train", "validation"),
+        "all": ("train", "validation", "test"),
+    }.get(a.partition, (a.partition,))
     reports = {}
+    stats = {}
+    metadata = dict(
+        checkpoint=str(ck), epoch=epoch, split=groups, fingerprint=signature,
+        verified=verified, batch=a.batch, device=str(device),
+    )
     for part in parts:
         folder = out / part if len(parts) > 1 else out
         folder.mkdir(exist_ok=True)
@@ -119,19 +133,29 @@ def run(a):
         loader = DataLoader(
             data[part], batch_size=a.batch, collate_fn=partial(collate, vocab=vocab)
         )
+        if device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats()
+        start = time.perf_counter()
+        stats[part] = collect(model, loader, device, weights)
         reports[part] = export_report(
-            model,
-            loader,
-            device,
-            weights,
-            folder,
-            checkpoint=str(ck),
-            epoch=epoch,
-            partition=part,
-            split=groups,
-            fingerprint=signature,
-            verified=verified,
-            batch=a.batch,
+            folder, stats[part], partition=part, windows=len(data[part]),
+            seconds=time.perf_counter() - start,
+            peak_allocated_mib=torch.cuda.max_memory_allocated() / 2**20
+            if device.type == "cuda" else None,
+            **metadata,
+        )
+    if a.partition == "all":
+        # Pool counts and loss terms, so no second inference pass is needed.
+        pooled = tuple(sum(values) for values in zip(*stats.values()))
+        folder = out / "overall"
+        folder.mkdir()
+        reports["overall"] = export_report(
+            folder, pooled, partition="overall",
+            windows=sum(r["windows"] for r in reports.values()),
+            seconds=sum(r["seconds"] for r in reports.values()),
+            peak_allocated_mib=max(r["peak_allocated_mib"] for r in reports.values())
+            if device.type == "cuda" else None,
+            **metadata,
         )
     if len(parts) == 1:
         return reports[a.partition]
@@ -161,21 +185,10 @@ def run(a):
     return reports
 
 
-def export_report(model, loader, device, weights, out, **metadata):
+def export_report(out, stats, **metadata):
     ck = Path(metadata["checkpoint"])
-    if device.type == "cuda":
-        torch.cuda.reset_peak_memory_stats()
-    start = time.perf_counter()
-    report, token, span = measure(model, loader, device, weights)
-    report.update(
-        seconds=time.perf_counter() - start,
-        device=str(device),
-        **metadata,
-        peak_allocated_mib=torch.cuda.max_memory_allocated() / 2**20
-        if device.type == "cuda"
-        else None,
-        windows=len(loader.dataset),
-    )
+    report, token, span = metrics(*stats)
+    report.update(metadata)
     for key, matrix, names in [
         ("token", token, LABELS),
         ("entity", span, [*CATEGORIES, "NONE"]),
@@ -212,7 +225,7 @@ if __name__ == "__main__":
     p.add_argument("--checkpoint", type=Path, required=True)
     p.add_argument(
         "--partition",
-        choices=["train", "validation", "train-validation", "test"],
+        choices=["train", "validation", "train-validation", "test", "all"],
         default="test",
     )
     p.add_argument("--input", type=Path, default=Path("data/contextual"))

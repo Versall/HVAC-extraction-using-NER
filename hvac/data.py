@@ -66,10 +66,7 @@ def dataset(folder, split, selected=None):
     )
     seen = set()
     for row in records(folder):
-        if (
-            row["reviewed"] is not True
-            or row.get("annotation_source") != "codex_context"
-        ):
+        if row.get("reviewed") is not True:
             continue
         name = row["source_file"]
         if name not in names:
@@ -91,7 +88,7 @@ def dataset(folder, split, selected=None):
             partitions[group].append((tokens[i : i + 510], ids[i : i + 510]))
     if set(names) != seen or not all(partitions.values()):
         raise ValueError(
-            f"Missing eligible documents: {set(names) - seen}. Verify annotation_source and split."
+            f"Missing eligible documents: {set(names) - seen}. Verify reviewed status and split."
         )
     vocab = {v: k for k, v in enumerate(["[PAD]", "[UNK]", "[REP]", *sorted(chars)])}
     return partitions, vocab

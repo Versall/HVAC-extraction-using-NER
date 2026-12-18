@@ -15,19 +15,26 @@ def main():
     for command, src, dest in [
         ("extract", "data/raw", "data/extracted"),
         ("train", "data/contextual", "runs/baseline"),
-        ("predict", None, "runs/prediction"),
+        ("predict", None, None),
     ]:
         p = cmds.add_parser(command)
-        p.add_argument("--input", type=Path, default=src, required=src is None)
+        if command == "predict":
+            source = p.add_mutually_exclusive_group(required=True)
+            source.add_argument("--input", type=Path, help="File PDF")
+            source.add_argument("--test", action="store_true", help="Gunakan JSONL test")
+            weights = p.add_mutually_exclusive_group()
+            weights.add_argument("--checkpoint", type=Path)
+            weights.add_argument("--run", type=Path, help="Folder berisi best.pt")
+            p.add_argument("--data", type=Path, help="Folder JSONL untuk --test")
+        else:
+            p.add_argument("--input", type=Path, default=src)
         p.add_argument("--out", type=Path, default=dest)
         if command in ("extract", "predict"):
             p.add_argument("--mode", choices=["auto", "direct", "ocr"], default="auto")
         if command in ("train", "predict"):
             p.add_argument(
-                "--batch", type=positive, default=2 if command == "train" else 8
+                "--batch", type=positive, default=2 if command == "train" else None
             )
-        if command == "predict":
-            p.add_argument("--checkpoint", type=Path, default="runs/baseline/best.pt")
         if command == "train":
             p.add_argument("--epochs", type=positive, default=30)
             p.add_argument("--split", type=Path, default="split.json")
@@ -45,6 +52,19 @@ def main():
             devices.add_argument("--require-cuda", action="store_true")
             devices.add_argument("--cpu", action="store_true")
     a = parser.parse_args()
+    if a.cmd == "predict":
+        if a.test:
+            if a.mode != "auto":
+                parser.error("--mode hanya untuk PDF")
+            a.input = a.data or Path("data/contextual")
+        elif a.data or not a.input.is_file():
+            parser.error("Gunakan --input dengan file PDF, atau --test untuk --data")
+        run = a.run or Path("runs/rtx5060_batch96" if a.test else "runs/baseline")
+        a.checkpoint = a.checkpoint or run / "best.pt"
+        a.batch = a.batch or (16 if a.test else 8)
+        a.out = a.out or (
+            a.checkpoint.parent / "prediction/test_jsonl" if a.test else Path("runs/prediction")
+        )
     if not a.input.exists():
         parser.error(f"Input missing: {a.input}")
     if a.cmd == "extract":
