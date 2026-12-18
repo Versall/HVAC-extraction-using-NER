@@ -436,16 +436,6 @@ Jika metrics.json dan kedua CSV confusion matrix sudah ada, buat ulang PNG tanpa
 .\.venv\Scripts\python.exe -m hvac.visualize --report runs/rtx5060/evaluation/best-test --history runs/rtx5060/history.json
 ~~~
 
-## Anotasi kontekstual
-
-Gunakan data/contextual untuk training. Dataset ini memuat 532.759 kemunculan dari 55.694 teks unik yang sudah diberi keputusan kontekstual oleh agen Codex. Banyak potongan tabel berupa angka berulang. Sebanyak 61.412 baris berisi 78.612 entitas. Setiap baris menyimpan text, tokens, labels dan lokasi sumber. Atribut reviewed=true berarti keputusan anotasi Codex tersedia, termasuk pengulangan teks yang sama. Atribut ini tidak menjamin validasi manusia atau bahwa tiap kemunculan dibaca tersendiri.
-
-Antrean 11 dokumen sudah kosong. Status selesai mencakup fragmen yang diekstrak dan memiliki token. Label mengikuti teks asli termasuk jika ekstraksi tabel atau OCR perlu diverifikasi. Simpan anotasi baru dalam JSONL sesuai dokumen sumber. Periksa kembali kecocokan teks asli, indeks token dan halaman sebelum memindahkan baris dari antrean. Jalankan audit.py setelah koreksi.
-
-Urutan label mengikuti token. O berarti di luar entitas. B- menandai token pertama, I- menandai kelanjutan kategori yang sama. Tujuh kategori adalah COMPONENT, REFRIGERANT, PRESSURE_UNIT, TEMPERATURE_UNIT, POWER_UNIT, ENERGY_UNIT, CAPACITY_UNIT. Pada frasa Total capacity(kW) / Input power(W), kW menyatakan kapasitas dan W menyatakan daya. Angka dan satuan yang menyatu seperti 28°C tetap satu token.
-
-Pembagian utama 9/1/1 berdasarkan PDF ada di split.json. Semua bagian memuat tujuh kategori. Banyak teks berulang lintas bagian dan label masih didominasi O. Skor evaluasi awal berisiko terlalu optimistis. Periksa variasi konteks dan validasi manusia untuk pengujian penelitian. Jangan mencampur dengan dataset lama data/labeled.
-
 ## Arsitektur dan keluaran
 
 Tokenizer berbasis aturan mempertahankan simbol teknis. Vocabulary Unicode dibentuk dari data training dan karakter dasar HVAC. CTE memakai [REP], maksimum 64 karakter per token, dimensi 128, posisi absolut, dua lapisan Transformer dengan empat head dan FFN 512. Setiap lapisan CTE memakai RMSNorm (dimensi 128, epsilon 1e-6) setelah penjumlahan residual pada self-attention dan feed-forward. Dua lapisan menghasilkan empat RMSNorm dengan skala yang dipelajari. BERT mempertahankan LayerNorm pretrained. Proyeksi ke 768 masuk ke BERT melalui inputs_embeds dengan CLS dan SEP. Maksimum 510 token per potongan. Head linear 15 kelas, softmax, argmax dan perbaikan I- tanpa B- saat membentuk entitas.
