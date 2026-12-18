@@ -59,6 +59,10 @@ Sebelas dokumen dibagi berdasarkan dokumen sumber. Sembilan dokumen digunakan un
 
 Skor uji menunjukkan kinerja pada satu dokumen yang tidak digunakan untuk pelatihan. Skor gabungan juga mencakup data latih sehingga tidak dapat digunakan sebagai ukuran generalisasi ke dokumen lain.
 
+## Ucapan Terima Kasih
+
+Kami mengucapkan terima kasih kepada **Kak Fahmi** atas bantuan dan dukungannya selama pengerjaan proyek ini.
+
 ## Kontak penulis
 
 | Penulis | Email institusi |
